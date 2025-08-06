@@ -43,5 +43,8 @@ Route::prefix('mikrotik')->group(function () {
 
         // Delete DHCP lease
         Route::delete('/leases/{id}', [DhcpController::class, 'deleteLease']);
+
+        // Debug endpoint for testing update
+        Route::put('/leases/{id}/debug', [DhcpController::class, 'debugUpdate']);
     });
 });

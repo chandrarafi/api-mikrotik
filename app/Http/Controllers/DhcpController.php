@@ -127,6 +127,49 @@ class DhcpController extends Controller
     }
 
     /**
+     * Debug update DHCP lease with detailed logging
+     */
+    public function debugUpdate(Request $request, string $id): JsonResponse
+    {
+        try {
+            // Get current lease data first
+            $currentLease = $this->mikrotikService->getDhcpLeaseById($id);
+
+            $updateData = [];
+            if ($request->has('comment')) {
+                $updateData['comment'] = $request->input('comment');
+            }
+
+            $result = $this->mikrotikService->updateDhcpLease($id, $updateData);
+
+            // Get updated lease data
+            $updatedLease = $this->mikrotikService->getDhcpLeaseById($id);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Debug update completed',
+                'debug_info' => [
+                    'request_id' => $id,
+                    'request_data' => $request->all(),
+                    'update_data' => $updateData,
+                    'current_lease' => $currentLease,
+                    'updated_lease' => $updatedLease
+                ]
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Debug update failed',
+                'error' => $e->getMessage(),
+                'debug_info' => [
+                    'request_id' => $id,
+                    'request_data' => $request->all()
+                ]
+            ], 500);
+        }
+    }
+
+    /**
      * Get connection status with MikroTik router
      */
     public function getConnectionStatus(): JsonResponse
@@ -223,23 +266,23 @@ class DhcpController extends Controller
 
             // Prepare update data
             $updateData = [];
-            if ($request->has('address')) {
-                $updateData['address'] = $request->address;
+            if ($request->has('address') && !is_null($request->input('address'))) {
+                $updateData['address'] = $request->input('address');
             }
-            if ($request->has('mac_address')) {
-                $updateData['mac-address'] = $request->mac_address;
+            if ($request->has('mac_address') && !is_null($request->input('mac_address'))) {
+                $updateData['mac-address'] = $request->input('mac_address');
             }
-            if ($request->has('server')) {
-                $updateData['server'] = $request->server;
+            if ($request->has('server') && !is_null($request->input('server'))) {
+                $updateData['server'] = $request->input('server');
             }
-            if ($request->has('client_id')) {
-                $updateData['client-id'] = $request->client_id;
+            if ($request->has('client_id') && !is_null($request->input('client_id'))) {
+                $updateData['client-id'] = $request->input('client_id');
             }
-            if ($request->has('comment')) {
-                $updateData['comment'] = $request->comment;
+            if ($request->has('comment') && !is_null($request->input('comment'))) {
+                $updateData['comment'] = $request->input('comment');
             }
             if ($request->has('disabled')) {
-                $updateData['disabled'] = $request->disabled ? 'yes' : 'no';
+                $updateData['disabled'] = $request->input('disabled') ? 'yes' : 'no';
             }
 
             $result = $this->mikrotikService->updateDhcpLease($id, $updateData);

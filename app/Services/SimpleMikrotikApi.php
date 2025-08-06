@@ -195,13 +195,27 @@ class SimpleMikrotikApi
             $this->connect();
         }
 
+        if ($this->debug) {
+            Log::info("Updating DHCP lease ID: $id with data: " . json_encode($data));
+        }
+
         // Send set command
         $this->writeCommand('/ip/dhcp-server/lease/set');
         $this->writeAttribute('.id', $id);
 
         foreach ($data as $key => $value) {
-            if (!empty($value)) {
+            // Allow empty strings but not null values
+            if ($value !== null && $value !== '') {
                 $this->writeAttribute($key, $value);
+                if ($this->debug) {
+                    Log::info("Setting attribute: $key = $value");
+                }
+            } elseif ($value === '') {
+                // Allow setting empty values for clearing fields
+                $this->writeAttribute($key, '');
+                if ($this->debug) {
+                    Log::info("Clearing attribute: $key (empty value)");
+                }
             }
         }
 
@@ -213,10 +227,21 @@ class SimpleMikrotikApi
             Log::info("Update DHCP lease response: " . json_encode($response));
         }
 
-        // Check for success
+        // Check for success - improved error handling
+        $errorMessage = null;
         foreach ($response as $line) {
             if (strpos($line, '!trap') !== false) {
-                throw new Exception('Failed to update DHCP lease');
+                // Look for error message
+                continue;
+            }
+            if (strpos($line, '=message=') !== false) {
+                $errorMessage = substr($line, 9); // Remove "=message="
+            }
+            if (strpos($line, '!done') !== false) {
+                if ($errorMessage) {
+                    throw new Exception('Failed to update DHCP lease: ' . $errorMessage);
+                }
+                return true;
             }
         }
 
