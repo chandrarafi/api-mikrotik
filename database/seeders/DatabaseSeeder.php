@@ -13,11 +13,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // Seed MikroTik API Users
+        $this->call([
+            UserSeeder::class,
         ]);
+
+        // Optional: Create additional test users with factory
+        // User::factory(10)->create();
     }
 }
