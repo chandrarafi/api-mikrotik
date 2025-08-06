@@ -237,24 +237,66 @@
 
     <!-- Custom JavaScript -->
     <script>
-        // Global variables
-        let currentLeases = [];
-        let editModal;
+            // Global variables
+    let currentLeases = [];
+    let editModal;
+    let authToken = localStorage.getItem('mikrotik_token');
 
-        // Initialize
-        document.addEventListener('DOMContentLoaded', function() {
-            editModal = new bootstrap.Modal(document.getElementById('editModal'));
-            checkConnection();
-            loadLeases();
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+        // Check authentication
+        if (!authToken) {
+            window.location.href = '/login';
+            return;
+        }
 
-            // Add form submit handler
-            document.getElementById('addLeaseForm').addEventListener('submit', addLease);
-        });
+        editModal = new bootstrap.Modal(document.getElementById('editModal'));
+        loadUserInfo();
+        checkConnection();
+        loadLeases();
+
+        // Add form submit handler
+        document.getElementById('addLeaseForm').addEventListener('submit', addLease);
+    });
+
+        // Load user info
+        async function loadUserInfo() {
+            try {
+                const response = await fetch('/api/auth/me', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.status === 401) {
+                    // Token expired or invalid
+                    localStorage.removeItem('mikrotik_token');
+                    localStorage.removeItem('mikrotik_user');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                const data = await response.json();
+                if (data.success) {
+                    // Update user info in UI if needed
+                    const userInfo = data.data.user;
+                    // You can add user info display here
+                }
+            } catch (error) {
+                console.error('Error loading user info:', error);
+            }
+        }
 
         // Check MikroTik connection
         async function checkConnection() {
             try {
-                const response = await fetch('/api/mikrotik/status');
+                const response = await fetch('/api/mikrotik/status', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
                 const data = await response.json();
 
                 const statusDiv = document.getElementById('connectionStatus');
@@ -281,11 +323,37 @@
             }
         }
 
+        // Helper function for authenticated requests
+        async function authenticatedFetch(url, options = {}) {
+            const defaultOptions = {
+                headers: {
+                    'Authorization': `Bearer ${authToken}`,
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+                    ...options.headers
+                }
+            };
+
+            const response = await fetch(url, { ...options, headers: defaultOptions.headers });
+
+            if (response.status === 401) {
+                // Token expired or invalid
+                localStorage.removeItem('mikrotik_token');
+                localStorage.removeItem('mikrotik_user');
+                alert('Session expired. Please login again.');
+                window.location.href = '/login';
+                return null;
+            }
+
+            return response;
+        }
+
         // Load DHCP leases
         async function loadLeases() {
             showLoading(true);
             try {
-                const response = await fetch('/api/mikrotik/dhcp/leases/manage');
+                const response = await authenticatedFetch('/api/mikrotik/dhcp/leases/manage');
+                if (!response) return; // Auth failed
                 const data = await response.json();
 
                 if (data.success) {

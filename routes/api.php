@@ -3,18 +3,33 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DhcpController;
+use App\Http\Controllers\AuthController;
+
+// Authentication Routes (Public)
+Route::prefix('auth')->group(function () {
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/demo-user', [AuthController::class, 'createDemoUser']);
+});
+
+// Protected Authentication Routes
+Route::middleware('auth:sanctum')->prefix('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/refresh', [AuthController::class, 'refresh']);
+});
 
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-// MikroTik DHCP API Routes
-Route::prefix('mikrotik')->group(function () {
-    // Connection status
-    Route::get('/status', [DhcpController::class, 'getConnectionStatus']);
+// MikroTik DHCP API Routes (Protected)
+Route::middleware('auth:sanctum')->prefix('mikrotik')->group(function () {
+    // Connection status (require mikrotik:read ability)
+    Route::middleware('ability:mikrotik:read')->get('/status', [DhcpController::class, 'getConnectionStatus']);
 
-    // DHCP Leases
-    Route::prefix('dhcp')->group(function () {
+    // DHCP Leases - READ Operations (require mikrotik:read ability)
+    Route::middleware('ability:mikrotik:read')->prefix('dhcp')->group(function () {
         // Get all DHCP leases
         Route::get('/leases', [DhcpController::class, 'getLeases']);
 
@@ -32,8 +47,10 @@ Route::prefix('mikrotik')->group(function () {
 
         // Get DHCP lease by ID
         Route::get('/leases/id/{id}', [DhcpController::class, 'getLeaseById']);
+    });
 
-        // CRUD Operations
+    // DHCP Leases - WRITE Operations (require mikrotik:write ability)
+    Route::middleware('ability:mikrotik:write')->prefix('dhcp')->group(function () {
         // Create new DHCP lease
         Route::post('/leases', [DhcpController::class, 'addLease']);
 
